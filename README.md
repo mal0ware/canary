@@ -1,26 +1,26 @@
 # Canary
 
-A risk model says a loss this large should come on one day in a hundred. How often did it come, did the bad days arrive together, and were the losses beyond the limit as large as the model said?
-
-On 25,338 trading days of the US stock market (November 1929 to September 2026), with a 1,000-day window, two of six models had a 1% limit that was breached about 1% of the time. Both are filtered historical simulation: 1.02% with a GARCH filter and 1.06% with a GJR-GARCH filter. Historical simulation was breached on 1.24% of days, GARCH with Student t shocks on 1.46%, and the two normal models on about 2%.
-
-That ranking depends on the window, and BTC does not repeat it. With a 2,000-day window plain historical simulation also passes Kupiec's test (1.08%, p = 0.19). With a 500-day window both filtered models fail it (1.15% and 1.16%, p = 0.021 and 0.015), and the GARCH-filtered one fails the independence test as well (p = 0.007). On 2,362 days of BTC the normal model has the 1% breach rate nearest to 1% (1.10%), and historical simulation is breached too rarely (0.55%, p = 0.016).
-
-No model gets everything right on the US market. Breaches cluster under all six at the 5% limit. At the 1% limit the GARCH-filtered model still fails the independence test (p = 0.024, or 0.045 by simulation) and the GJR-filtered one does not (p = 0.098). Losses beyond the 1% limit were 5% larger than either filtered model forecast, and both fail the conditional expected-shortfall test.
+A risk model says you should lose more than this on only one day in a hundred. I checked six of them against 25,338 days of the US stock market, November 1929 to September 2026.
 
 ![Breach rate and next-day breach rate of six 1% value-at-risk models](results/fig1_breaches.png)
 
-The main limit: this is one stock index, one window length chosen in advance, and tests whose verdicts change with the window. The two filtered models are the best of the six on this data, and each still fails at least one test.
+Two models came close to 1%. Both are filtered historical simulation. With a GARCH filter the limit was breached on 1.02% of days, and with a GJR-GARCH filter on 1.06%. The plain normal model was breached on 2.14%.
 
-## Reproduce
+Neither winner is clean. When they were breached, the loss averaged 5% more than they forecast. The GARCH version also fails the test for breaches on back to back days (p = 0.024).
+
+The ranking depends on the setup. These results use a 1,000 day window. At 500 days both filtered models miss the 1% rate. On BTC the normal model comes closest to 1%.
+
+## Run it
 
 ```
 uv sync
-uv run python scripts/fetch_data.py
-uv run python scripts/reproduce.py
+uv run python scripts/fetch_data.py    # public data, about 50 MB, no key
+uv run python scripts/reproduce.py     # rebuilds results/
 ```
 
-The fetch downloads about 50 MB into `data/`. The run takes about five minutes and rewrites every file in `results/`. `uv run python scripts/reproduce.py --fast` needs no data: it runs the same pipeline on a small seeded synthetic data set and writes to `results_fast/`. Its numbers are a smoke test and nothing more.
+No download: `uv run python scripts/reproduce.py --fast` runs the whole pipeline on synthetic data to show the code works. CI runs this and 116 tests.
+
+Formulas and sources are in PAPER.md. Made by Mal, [mal0ss.com](https://mal0ss.com).
 
 ## What was built
 
@@ -80,7 +80,7 @@ A longer window helps every empirical model on the rate. Historical simulation p
 
 ### The 5% limit
 
-At the 5% limit the normal model's rate is right (4.97%, Kupiec p = 0.84) and its breaches cluster (15.2% next-day rate against 5%). Both filtered models have the right rate (5.03% and 5.12%) and both cluster: 8.8% next-day for the GARCH filter, 112 consecutive pairs where independence would give 64, and 7.4% for the GJR filter, 96 pairs against 66. The asymmetric filter removes part of the clustering. It does not remove it. GARCH with Student t shocks is breached on 6.09% of days at this limit.
+At the 5% limit the normal model's rate is right (4.97%, Kupiec p = 0.84) and its breaches cluster (15.2% next-day rate against 5%). Both filtered models have the right rate (5.03% and 5.12%) and both cluster: 8.8% next-day for the GARCH filter, 112 consecutive pairs where independence would give 64, and 7.4% for the GJR filter, 96 pairs against 66. The asymmetric filter removes part of the clustering, not all of it. GARCH with Student t shocks is breached on 6.09% of days at this limit.
 
 ### BTC
 
@@ -110,7 +110,7 @@ US market, 1% limit. Z1 and Z2 are zero in expectation for a correct model and n
 | Filtered historical (GARCH) | 1.05 | -0.060 | 0.001 | -0.080 | 0.12 | | |
 | Filtered historical (GJR-GARCH) | 1.05 | -0.069 | 0.001 | -0.130 | 0.024 | -0.027 | -2.7 |
 
-No model passes both tests. Z1 looks only at breach days. The Student t model passes it, so its shortfall given a breach was about right, and it fails Z2 because it had 369 breaches where 253 were expected. The GARCH-filtered model passes Z2 and fails Z1: its breaches came at the right rate and lost 5% more than it forecast. The GJR-filtered model fails both, though it has the lowest FZ0 loss of the six (Diebold-Mariano -2.7 against the GARCH-filtered model at 1%, -9.3 at 5%). At the 5% limit the GARCH-filtered model is the only one not rejected by Z2 at the 5% level (p = 0.21), and its Z1 p-value is 0.042.
+No model passes both tests. Z1 looks only at breach days. The Student t model passes it, so its shortfall given a breach was about right, and it fails Z2 because it had 369 breaches where 253 were expected. The GARCH-filtered model passes Z2 and fails Z1: its breaches came at the right rate and lost 5% more than it forecast. The GJR-filtered model fails both, though it has the lowest FZ0 loss of the six (Diebold-Mariano -2.7 against the GARCH-filtered model at 1%, -9.3 at 5%). At the 5% limit only the two filtered models are not rejected by Z2 at the 5% level (p = 0.21 and 0.051), and their Z1 p-values are 0.042 and 0.018.
 
 Z1 is harsh on a long sample, and `results/es_test_size.csv` measures how harsh. On independent draws from a fixed distribution, where a rolling window is the right model, historical simulation is rejected by Z1 in 73 of 100 replications of 25,338 days with normal draws and in 67 of 100 with Student t draws. The mean Z1 there is -0.014 and -0.034, because a shortfall estimated from the ten smallest of 1,000 returns comes out a little too small. Part of the -0.06 to -0.07 for the three empirical models in the table is therefore this estimation error, and the table cannot say how much is the filter's fault. Z2 was rejected in none of the same replications, so it is conservative here.
 
@@ -120,7 +120,7 @@ On BTC the two normal models fail Z1 at both limits (p = 0.001). The other four 
 
 ![Power of the Kupiec and Christoffersen tests at the 1% level](results/fig3_power.png)
 
-Kupiec's test at the 1% level, 5% size, exact from the binomial distribution: with 250 days it rejects a model whose true rate is 2% only 24% of the time, with 1,000 days 78%, and with 25,338 days it rejects a true rate of 1.25% in 96% of samples. The independence test is weaker. Against a 10% chance of a breach the day after a breach it rejects 15% of the time with 250 days, 35% with 1,000 and 63% with 2,362 (2,000 simulations each). A year of data cannot tell these models apart.
+Kupiec's test at the 1% level, 5% size, exact from the binomial distribution: with 250 days it rejects a model whose true rate is 2% only 24% of the time, with 1,000 days 78%, and with 25,338 days it rejects a true rate of 1.25% in 96% of samples. The independence test is weaker. Against a 10% chance of a breach the day after a breach it rejects 15% of the time with 250 days, 35% with 1,000 and 63% with 2,362 (2,000 simulations each).
 
 The independence test has a problem of its own in a long sample at 1%. With 25,338 days it rejected independent breaches 11% of the time, because a series with no consecutive breaches at all has fewer than chance and counts as a rejection. `results/var_coverage.csv` therefore also gives a simulated p-value and a one-sided p-value on the number of consecutive pairs, from 10,000 simulated series. For the GARCH-filtered model they are 0.045 and 0.019, and for the GJR-filtered model 0.109 and 0.074.
 
@@ -217,7 +217,7 @@ PAPER.md               formulas, sources, differences from them, what is post ho
 - The Student t and GJR models, the expected-shortfall tests, and the fixes to the volatility and variance-premium studies were added after the first results had been seen.
 - The Z1 test rejects a correctly specified window model more than half the time in a sample this long, so its rejections of the three empirical models overstate their fault. No correction is applied.
 - Christoffersen's test looks one day back only. The share of breaches followed by another within five days is reported as a count with no test behind it.
-- At the 1% level a year of data has little power: 24% against a model that is wrong by a factor of two. The BTC tables (2,362 days) and each decade (about 2,500 days) should be read with `results/power_kupiec.csv` beside them.
+- At the 1% level a year of data has little power: 24% against a model that is wrong by a factor of two. The BTC tables (2,362 days) and each decade (1,695 to 2,988 days) should be read with `results/power_kupiec.csv` beside them.
 - Rolling Student t fits can sit on the persistence cap. The full-sample BTC fit does (`results/garch_full_sample.csv`), with 3.2 degrees of freedom.
 - GARCH against HAR is one asset, BTC, on one exchange. HAR's advantage came almost entirely from 2020 to 2022.
 - The French library revises its files as CRSP is updated. A later download can differ slightly from the one behind these numbers.

@@ -23,7 +23,9 @@ from canary import volforecast as vf
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# The published run stops at these dates, so later downloads give the same sample.
+# The published run stops at these dates. The French and BTC files then give the same
+# sample on a later download. The FRED S&P 500 file holds only the last ten years, so a
+# later download starts later and the 117-month proxy comparison can move.
 MARKET_END = "2026-09-30"
 BTC_END = "2026-10-31"
 
